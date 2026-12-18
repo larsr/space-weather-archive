@@ -1,0 +1,31 @@
+# Save the space-weather forecasts of the day. The main report is issued at
+# 22:00 UTC; the morning run catches what the evening run missed.
+name: Save forecasts
+on:
+  schedule:
+    - cron: "37 22 * * *"
+    - cron: "37 6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: save
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - id: fetch
+        run: ./fetch.sh
+        continue-on-error: true
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          if ! git diff --cached --quiet; then
+            git commit -qm "Forecasts saved $(date -u +%F)"
+            git push
+          fi
+      # what could be had is saved; now report the failure, so that GitHub sends a mail
+      - if: steps.fetch.outcome == 'failure'
+        run: exit 1
